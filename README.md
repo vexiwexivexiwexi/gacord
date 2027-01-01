@@ -1,17 +1,14 @@
-# Gacord
+# Gacord (leaked src)
+Gacord is "A self-hosted chat server that speaks Discord's API, written in TypeScript and run with Bun. It serves a patched copy of the Discord web client that you download when you build it." from the original readme.
 
-A self-hosted chat server that speaks Discord's API, written in TypeScript and run with Bun. It serves a patched copy of the Discord web client that you download when you build it.
+It is highly likely this entire source is made by AI, specifically Claude.
 
-Gacord is early alpha and only fit for testing.
+"Gacord is early alpha and only fit for testing."
 
-## Self-hosting
+This source tries to hide the fact it is forked from spacebar so much, yet it is very obvious.
 
-You need a Linux host with Docker, a domain pointing at it and a public IPv4 address for voice. Follow the [setup guide](docs/self-hosting/setup.md), or the [native Linux guide](docs/self-hosting/native.md) to run it under systemd. [docs/README.md](docs/README.md) lists every other page.
+Use this, do whatever. i dont care.
 
-## Contributing
 
-Read [CONTRIBUTING.MD](CONTRIBUTING.MD) for the conventions and the commands to run before pushing.
+One of the "developers" of this is a weirdo, just lettin u know
 
-## License
-
-AGPL-3.0-only, see [LICENSE](LICENSE). Code inherited from before this fork is by [Spacebar](https://github.com/spacebarchat/server) and its contributors.
