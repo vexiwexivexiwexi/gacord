@@ -156,3 +156,6 @@ On a clean, committed checkout, `bun run release:pack` writes a source archive a
 ## Task queue
 
 [work-backlog.md](docs/development/work-backlog.md) lists open tasks with a stable ID, priority and acceptance target. Remove a task once its behavior is verified and shipped, and update the doc that describes the feature.
+
+
+This was written by ai 100 percent lmfao
