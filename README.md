@@ -9,6 +9,10 @@ This source tries to hide the fact it is forked from spacebar so much, yet it is
 
 Use this, do whatever. i dont care.
 
+Its probably broken as fuck too.
 
-One of the "developers" of this is a weirdo, just lettin u know
+
+One of the "developers" of this is a weirdo, just lettin u know:
+
+https://orc-safety.net/database/user/thugs
 
