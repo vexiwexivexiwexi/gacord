@@ -1,0 +1,16 @@
+{
+    "name": "gacord",
+    "main": "src/index.ts",
+    "compatibility_date": "2026-03-28",
+    "assets": {
+        "directory": ".deploy/public",
+        "binding": "ASSETS",
+        "html_handling": "none",
+        "not_found_handling": "none",
+        "run_worker_first": ["/_gacord/*"]
+    },
+    "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "gacord-media" }],
+    "images": { "binding": "IMAGES" },
+    "services": [{ "binding": "API", "service": "gacord-api" }, { "binding": "GATEWAY", "service": "gacord-gateway" }],
+    "observability": { "enabled": true }
+}

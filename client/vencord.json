@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/Equicord/Equicord",
+  "commit": "09159f4389993358e59238000783df574d0d1f45",
+  "settings": {
+    "autoUpdate": false,
+    "autoUpdateNotification": false
+  },
+  "plugins": {},
+  "patches": "equicord-patches",
+  "settingsKey": "EquicordSettings",
+  "pluginDependencies": [
+    "mediabunny"
+  ]
+}

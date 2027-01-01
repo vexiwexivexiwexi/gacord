@@ -1,0 +1,230 @@
+const claimed = require("./claimed.js");
+const cosmetics = require("./cosmetics.js");
+const dispatcher = require("./dispatcher.js");
+const tags = require("./tags.js");
+const MAIN = "361c20ecc9fa2296ff0b.js";
+const LOADER = "a5fcab693d685fbac5d5.js";
+const BORROWED_ICONS = [
+    { file: "34.107e4703b1b218b5efcf.js", from: "34],{724", to: "3],{1270" },
+    { file: "58.c1f764f0ed2fa95ac86f.js", from: "58],{690", to: "9],{1263" },
+    { file: "81.37fbcfd22b91c78a7b91.js", from: "81],{666", to: "17],{1254" },
+    { file: "84.377de982774909062f44.js", from: "84],{663", to: "19],{1252" },
+];
+
+module.exports = {
+    css: [
+        { name: "asset path", match: /\/assets\//g, replace: "/era/2017/" },
+        {
+            name: "microphone hint position",
+            match: /(\.media-hint(?:\.nux)?\.(?:chrome|firefox)\{)([^}]*)\}/g,
+            replace: (rule, selector, body) => `${selector}${body.replace(/left:(\d+px)/, "left:calc($1 - 50vw)").replace(/top:(\d+px)/, "top:calc($1 - 50vh)")}}`,
+        },
+    ],
+    rules: [
+        ...BORROWED_ICONS.flatMap(({ file, from, to }) => [
+            { name: "borrowed icon", match: `webpackJsonp([${from}:`, replace: `webpackJsonp([${to}:`, required: file },
+            { name: "borrowed icon react", match: /^(webpackJsonp\(\[(?:3|9|17|19)\],\{[\s\S]{0,4000}?)\b([or])\(3\)/, replace: "$1$2(1)", required: file },
+        ]),
+        { name: "asset path", match: /(\w\.p=)"\/assets\/"/, replace: '$1"/era/2017/"', required: LOADER },
+        { name: "error reports", match: /"https:\/\/[0-9a-f]{32}@sentry\.io\/\d+"/, replace: '""', required: MAIN },
+        { name: "redrawn icons", match: /^webpackJsonp\(\[25\]/, replace: "window.ERA.addIcons(webpackJsonp);$&", required: MAIN },
+        { name: "premium animation", match: /"https:\/\/cdn\.discordapp\.com\/animations\/premium\/v1\/data\.js"/g, replace: '"/era/none"', required: MAIN },
+        { name: "cdn host", match: /"\/\/cdn\.discordapp\.com\//g, replace: '"//"+window.ERA.cdnHost+"/', required: MAIN },
+        { name: "cdn host name", match: /"cdn\.discordapp\.com"/g, replace: "window.ERA.cdnHost", required: MAIN },
+        { name: "api host", match: /"\/\/discordapp\.com\//g, replace: '"//"+location.host+"/', required: MAIN },
+        { name: "invite host", match: /"discord\.gg"/g, replace: '(location.host+"/invite")', required: MAIN },
+        { name: "vanity invite host", match: /"https:\/\/discord\.gg\/"/g, replace: '(location.origin+"/invite/")', required: MAIN },
+        {
+            name: "paid subscription tab",
+            match: /\{section:\w+\.UserSettingsSections\.PREMIUM,label:(?:(?!\},).)*\},\{section:\w+\.SectionTypes\.DIVIDER\},/,
+            replace: "",
+            required: MAIN,
+        },
+        { name: "paid subscription news", match: /\* (?:(?!\\n).)*discordapp\.com\/nitro(?:(?!\\n).)*\\n/g, replace: "", required: MAIN },
+        {
+            name: "download apps button",
+            match: /return \w+\.default\.embedded\|\|(?=\(\w=\w\("button",\{onClick:.{0,120}btn-download-apps)/,
+            replace: "return window.ERA.hidesApps||",
+            required: MAIN,
+        },
+        { name: "username login", match: /(id:"register-email",ref:"email",)type:"email"/g, replace: '$1type:"text"', required: MAIN },
+        { name: "status page api", match: /"https:\/\/status\.discordapp\.com\/api\/v2\//g, replace: 'location.origin+"/api/v9/', required: MAIN },
+        { name: "status page", match: /"(?:https:)?\/\/status\.discordapp\.com/g, replace: 'location.origin+"/status', required: MAIN },
+        {
+            name: "voice connection",
+            match: /this\.p2p\?new \w\.default\((\w),this\.input,(\w)\):new (\w)\.default\(\1,this\.input,\2\)/,
+            replace: "window.ERA.mediaConnection($3.default,$1,this.input,$2)",
+            required: MAIN,
+        },
+        {
+            name: "microphone errors",
+            match: /(this\.input\.enable\(\)\.then\(function\(\w\)\{return (\w)\.connections\.forEach\(function\(\w\)\{return \w\.setStream\(\w\)\}\)\},)function\(\)\{return (\2\.connections\.forEach\(function\(\w\)\{return \w\.setStream\(null\)\}\))\}/,
+            replace: "$1function(error){$3;throw error}",
+            required: MAIN,
+        },
+        {
+            name: "voice browser check",
+            match: /(\.supported=function\(\)\{)(?=if\(window\.AudioContext&&window\.RTCPeerConnection\))/,
+            replace: "$1return!!window.RTCPeerConnection;",
+            required: MAIN,
+        },
+        { name: "voice output", match: /(\w)\.src=URL\.createObjectURL\(this\._stream\)/, replace: "$1.srcObject=this._stream", required: MAIN },
+        {
+            name: "default channel",
+            match: /function (\w)\(\w\)\{var (\w)=\w\.default\.getChannel\(\w\);if\(null!=\2\)return \2\.id\}/,
+            replace: "function $1(e){return window.ERA.defaultChannel(e)}",
+            required: MAIN,
+        },
+        {
+            name: "default channel on select",
+            match: /\bn=n\|\|t,null==n(?=\)return!1;var o=\w+\.default\.getOrCreate\(n\))/,
+            replace: "n=n||window.ERA.defaultChannel(t),null==n",
+            required: MAIN,
+        },
+        {
+            name: "default invite channel",
+            match: /(\w)\.channel\.id==(\w)\.id\}\)\.channel/g,
+            replace: "$1.channel.id==window.ERA.defaultChannel($2.id)}).channel",
+            required: MAIN,
+        },
+        {
+            name: "default channel prefetch",
+            match: /prefetchMessages\(this\.props\.guild\.id,this\.props\.guild\.id\)/,
+            replace: "prefetchMessages(this.props.guild.id,this.state.selectedChannelId||window.ERA.defaultChannel(this.props.guild.id))",
+            required: MAIN,
+        },
+        {
+            name: "year picker",
+            match: /renderDisplayMode:function\(\)\{return (\w)\((\w\.FormItem),\{title:(?:(?!void 0).)*,void 0,\1\((\w\.default),/,
+            replace: "renderClientYear:function(){return window.ERA.formPicker($1,$2,$3)},$&",
+            required: MAIN,
+        },
+        { name: "year picker place", match: /(?=this\.renderDisplayMode\(\),)/, replace: "this.renderClientYear(),", required: MAIN },
+        {
+            name: "message actions source",
+            match: /fetchMessages:function\(\w,\w,\w,\w,\w\)\{(?=if\(!this\._tryFetchMessagesCached)/,
+            replace: "$&window.ERA.messageActions=this;",
+            required: MAIN,
+        },
+        {
+            name: "page navigation",
+            match: /(\w\.default=)(\{transitionTo:function\(\w\)\{\w\.browserHistory\.push\(\w\)\})/,
+            replace: "$1window.ERA.router=$2",
+            required: MAIN,
+        },
+        {
+            name: "replies and threads in compact messages",
+            match: /(\w\("div",\{className:"message-text",onContextMenu:this\.handleMessageContextMenu\},void 0,\w,\w,\w\)),this\.renderAccessories\((\w)\)(?=\):)/,
+            replace: "window.ERA.above($2),$1,this.renderAccessories($2),window.ERA.below($2)",
+            required: MAIN,
+        },
+        {
+            name: "replies and threads in cozy messages",
+            match: /(\{className:"body"\},void 0,\w,)(\w\("div",\{className:"message-text",onContextMenu:this\.handleMessageContextMenu\},void 0,\w,\w,\w\)\)),this\.renderAccessories\((\w)\)/,
+            replace: "$1window.ERA.above($3),$2,this.renderAccessories($3),window.ERA.below($3)",
+            required: MAIN,
+        },
+        {
+            name: "message menu",
+            match: /(\w)\("div",\{className:"option-popout small-popout-box"\},void 0,/,
+            replace: '$&window.ERA.actions(this.props,(label,onClick)=>$1("div",{className:"btn-item",onClick},label,label)),',
+            required: MAIN,
+        },
+        {
+            name: "message menu button",
+            match: /&&\((?=(\w)\.author\.id===\w\.id\|\|this\.props\.canDelete\|\|this\.props\.canPin)/,
+            replace: "&&(window.ERA.hasActions($1)||",
+            required: MAIN,
+        },
+        {
+            name: "text box bar",
+            match: /\("form",\{\},void 0,(?=\w\([^{}]{1,40},\{channel:(\w)\})/,
+            replace: "$&window.ERA.composer($1),",
+            required: MAIN,
+        },
+        { name: "own pages renderer", match: /createElement:(\w+)(?=,cloneElement:)/g, replace: "createElement:window.ERA.createElement=$1", required: LOADER },
+        {
+            name: "own settings pages",
+            match: /\{section:\w+\.UserSettingsSections\.CONNECTIONS,label:[^{}]*?,element:\w+\.default\},/,
+            replace: "$&...window.ERA.tabs(),",
+            required: MAIN,
+        },
+        {
+            name: "camera and screen buttons",
+            match: /\w\(\w\.default,\{grow:0,shrink:0\},void 0,(?=\w\(\w\.default,\{closeOnScroll:!1,tooltip:\w\.default\.Messages\.RTC_CONNECTION_INFO)/,
+            replace: "$&window.ERA.callControls(),",
+            required: MAIN,
+        },
+        {
+            name: "video area",
+            match: /this\.renderCall\(\),(?=\w\("div",\{className:"content flex-spacer flex-horizontal"\})/,
+            replace: "$&window.ERA.videoStage(),",
+            required: MAIN,
+        },
+        {
+            name: "video calls",
+            match: /(getExperimentDescriptor=function\(\w,(\w)\)\{return )null!=\2&&null!=\w\[\2\](?=\?\{type:\w\.ExperimentTypes\.DEVELOPER)/,
+            replace: "$1!0",
+            required: MAIN,
+        },
+        {
+            name: "video settings",
+            match: /(\.hasVideoCall=function\(\)\{return )Object\.keys\(\w\)\.length>0/,
+            replace: "$1!0",
+            required: MAIN,
+        },
+        {
+            name: "video calls in the friends list",
+            match: /null!=(\w)&&\1\.type===\w+\.ExperimentTypes\.DEVELOPER&&\(\w=!0\),\{video:\w\}/,
+            replace: "{video:!0}",
+            required: MAIN,
+        },
+        {
+            name: "screen share support",
+            match: /(case \w\.Features\.DESKTOP_CAPTURE:return)"Chrome"===\w\.default\.name/,
+            replace: "$1 window.ERA.canShareScreen()",
+            required: MAIN,
+        },
+        {
+            name: "video call camera",
+            match: /type:\w\.ActionTypes\.VOICE_CHANNEL_SELECT,guildId:\w,channelId:\w,video:(\w)\}\)/,
+            replace: "$&,$1&&window.ERA.startCamera()",
+            required: MAIN,
+        },
+        {
+            name: "camera before microphone",
+            match: /cameraGranted:\w\.default\.isEnabled\(\),cameraDisabled:(\w)\|\|!\w\.default\.isEnabled\(\)/g,
+            replace: "cameraGranted:!0,cameraDisabled:$1",
+            required: MAIN,
+        },
+        {
+            name: "video controls",
+            match: /(\w\.default=)(?=\{enable:\w,toggleSelfMute:)/,
+            replace: "window.ERA.mediaActions=$1",
+            required: MAIN,
+        },
+        {
+            name: "screen share",
+            match: /(open:function\(\w\)\{)null!=window\.chrome\?window\.chrome\.runtime\.sendMessage\(.*?,\w\):(?=\w\.default\.dispatch\(\{type:\w\.ActionTypes\.SCREENSHARE_MODAL_OPEN)/,
+            replace: "$1return window.ERA.shareScreen();",
+            required: MAIN,
+        },
+        {
+            name: "separate screen stream",
+            match: /(\w=(\w),|\w\(\),)\w\w\.setDesktopSource\((?=\2\)\}|\w\w\),\w\w\.setInputVolume)/,
+            replace: "$1window.ERA.screenSource(",
+            required: MAIN,
+        },
+        {
+            name: "camera state while sharing",
+            match: /(\.default\.isVideoEnabled\(\))\|\|\w\.default\.isScreenSharing\(\)/g,
+            replace: "$1",
+            required: MAIN,
+        },
+        ...tags(2017),
+        ...claimed,
+        ...dispatcher(2017, MAIN),
+        ...cosmetics[2017],
+        { name: "instance name", match: /"(?:\\.|[^"\\\n])*\bDiscord\b(?:\\.|[^"\\\n])*"/g, replace: (text) => text.replace(/\bDiscord\b/g, "__INSTANCE_NAME__"), required: MAIN },
+    ],
+};

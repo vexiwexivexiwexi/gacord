@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-maximized="false">
+<meta charset="utf-8">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#202225;color:#b9bbbe;font:600 12px/22px "Segoe UI",sans-serif;user-select:none}
+body{display:flex}
+#name{flex:1;padding-left:9px;color:#72767d}
+button{all:unset;width:28px;height:22px;display:grid;place-items:center}
+button:hover{background:rgba(79,84,92,.4);color:#dcddde}
+button:last-child:hover{background:#f04747;color:#fff}
+</style>
+<body><div id="name">__NAME__</div>
+<button type="button" data-kind="minimize" aria-label="Minimize"><svg width="12" height="12" fill="none" stroke="currentColor"><path d="M1 6.5h10"/></svg></button>
+<button type="button" data-kind="maximize" aria-label="Maximize"><svg width="12" height="12" fill="none" stroke="currentColor"><path d="M1.5 1.5h9v9h-9z"/></svg></button>
+<button type="button" data-kind="close" aria-label="Close"><svg width="12" height="12" fill="none" stroke="currentColor"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></button>
+<script>
+const post=(kind,value)=>window.ipc.postMessage(JSON.stringify({kind,value}));
+document.querySelectorAll("button").forEach((b)=>b.addEventListener("click",()=>post(b.dataset.kind)));
+const side=(e)=>(e.clientY<4?"n":"")+(e.clientX<4?"w":e.clientX>=innerWidth-4?"e":"");
+const cursors={n:"ns",w:"ew",e:"ew",nw:"nwse",ne:"nesw"};
+addEventListener("mousemove",(e)=>{const s=document.documentElement.dataset.maximized==="true"?"":side(e);document.body.style.cursor=s?cursors[s]+"-resize":""});
+addEventListener("mousedown",(e)=>{if(e.button!==0||e.target.closest("button"))return;const s=document.documentElement.dataset.maximized==="true"?"":side(e);s?post("resize",s):post(e.detail===2?"maximize":"drag")});
+addEventListener("contextmenu",(e)=>e.preventDefault());
+</script>
+</body>
+</html>

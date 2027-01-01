@@ -1,0 +1,85 @@
+import fs from "node:fs";
+import path from "node:path";
+import { Config } from "./Config";
+import { ASSETS_FOLDER, PUBLIC_ASSETS_FOLDER } from "./Constants";
+import { brandPage, instanceName } from "./Branding";
+import { instanceDescription, instancePage, openGraphTags } from "./OpenGraph";
+
+export const escapeHtml = (text: string) => text.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export const MARKETING_FOLDER = path.join(ASSETS_FOLDER, "cache", "marketing");
+const MARKETING_PAGE = path.join(MARKETING_FOLDER, "index.html");
+let marketing: { stamp: number; html: string } | undefined;
+
+const marketingPage = (origin?: string) => {
+    const stamp = fs.statSync(MARKETING_PAGE, { throwIfNoEntry: false })?.mtimeMs;
+    if (stamp === undefined) return null;
+    if (marketing?.stamp !== stamp) marketing = { stamp, html: fs.readFileSync(MARKETING_PAGE, "utf8") };
+    const head = `<title>${escapeHtml(instancePage().title)}</title>${origin ? openGraphTags(origin, instancePage()) : ""}`;
+    return brandPage(marketing.html.replace("__OPEN_GRAPH__", head));
+};
+
+export const homePage = (origin?: string) => {
+    const marketed = marketingPage(origin);
+    if (marketed) return marketed;
+    const { general, register } = Config.get();
+    const name = escapeHtml(instanceName());
+    const closed = register.disabled || !register.allowNewRegistration;
+    const inviteOnly = !closed && register.requireInvite;
+    const email = general.correspondenceEmail?.trim();
+    const contact = email ? `<a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>` : null;
+
+    const actions = closed
+        ? `<a class="button primary" href="/login">Sign in</a>`
+        : `<a class="button primary" href="/register">Create an account</a><a class="button" href="/login">Sign in</a>`;
+
+    const joinNote = closed
+        ? "New accounts are closed right now. Existing accounts can still sign in."
+        : inviteOnly
+          ? "You need an invite link from someone already here to create an account."
+          : "Signing up takes a minute and doesn't need a phone number.";
+
+    const joinAnswer = closed
+        ? `<p>${name} isn't taking new accounts right now.${contact ? ` You can ask the people who run it at ${contact}.` : ""}</p>`
+        : inviteOnly
+          ? `<p>Ask someone who already has an account for an invite link, then open it to create yours. Accounts created without an invite are turned away.</p>`
+          : `<p>Pick <a href="/register">Create an account</a>, choose a username and password and solve a short check that proves you're human. An email address is only needed if this instance asks for one.</p>`;
+
+    const faq: [string, string][] = [
+        [`What is ${name}?`, `<p>${name} is a chat service with servers, channels, DMs, voice and video. The app in your browser looks and works the way you'd expect.</p>`],
+        ["Is this Discord?", `<p>No. ${name} is its own service with its own accounts. Your Discord account doesn't work here, and nothing you post here is sent to Discord.</p>`],
+        ["How do I join?", joinAnswer],
+        [
+            "Does anything cost money?",
+            "<p>No. Every account gets every premium feature, every server is at the highest boost level, and every item in the shop is free. There's nothing to buy and no ads.</p>",
+        ],
+        [
+            "Who can read my messages?",
+            `<p>Messages are stored on the server, and the people who run ${name} can access them, like on any chat service. Only share what you're comfortable sharing.</p>`,
+        ],
+        [
+            "Is there a desktop or mobile app?",
+            `<p>${name} runs in any recent desktop or mobile browser, so there's nothing to install. Bookmark this page or add it to your home screen to open it like an app.</p>`,
+        ],
+        [
+            `Who runs ${name}?`,
+            `<p>${name} is run independently by its own operators.${contact ? ` You can reach them at ${contact}.` : ""} Read the <a href="/terms">terms</a>, the <a href="/privacy">privacy policy</a> and the <a href="/guidelines">community guidelines</a> before you join.</p>`,
+        ],
+    ];
+
+    const page = fs.readFileSync(path.join(PUBLIC_ASSETS_FOLDER, "index.html"), "utf8");
+    return brandPage(
+        page
+            .replace("__OPEN_GRAPH__", origin ? openGraphTags(origin, instancePage()) : "")
+            .replaceAll("__TAGLINE__", escapeHtml(instanceDescription()))
+            .replace("__ACTIONS__", actions)
+            .replace("__JOIN_NOTE__", joinNote)
+            .replace(
+                "__FAQ__",
+                faq
+                    .map(([question, answer]) => `<details><summary><span>${question}</span><i aria-hidden="true"></i></summary><div class="answer">${answer}</div></details>`)
+                    .join(""),
+            )
+            .replace("__CONTACT__", contact ? `<a href="mailto:${escapeHtml(email!)}">Contact</a>` : ""),
+    );
+};

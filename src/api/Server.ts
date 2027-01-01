@@ -1,0 +1,182 @@
+import { adminIpHash } from "./util/utility/adminIpHash";
+import path from "node:path";
+import { Request, Response, Router } from "express";
+import morgan from "morgan";
+import { Server, ServerOptions } from "lambert-server/Server";
+import { red } from "picocolors";
+import { GuildInsights, initDatabase, ScheduledEvents } from "@spacebar/database";
+import {
+    Config,
+    ConnectionConfig,
+    ConnectionLoader,
+    Email,
+    JSONReplacer,
+    WebAuthn,
+    initEvent,
+    onEmitEvent,
+    registerRoutes,
+    JwtKeypairManager,
+    useClientAddress,
+} from "@spacebar/util";
+import { ProcessLifecycle, SystemdLifecycle } from "../util/util/ProcessLifecycle";
+import { outboundProxyStatus } from "../util/util/networking/SocksTransport";
+import { Monitoring } from "../util/monitoring/Monitoring";
+import {
+    Authentication,
+    CORS,
+    ExternalProxy,
+    ImageProxy,
+    KlipyProxy,
+    TenorProxy,
+    BodyParser,
+    SnowflakeGuard,
+    ErrorHandler,
+    initRateLimits,
+    initTopLevelRateLimits,
+    initTranslation,
+} from "./middlewares";
+import { initInstance } from "./util/handlers/Instance";
+import { initEmbeddedActivities } from "./activities";
+import {
+    ensureStandardStickerPacks,
+    recoverPendingPolls,
+    dispatchMessagePush,
+    startAttachmentFileSweeper,
+    startCloudUploadSweeper,
+    startImageFileSweeper,
+    startMessagePurger,
+    startScheduledMessageSender,
+    startThreadArchiver,
+} from "./util";
+import { startAnnouncementDeliveryWorker } from "./util/utility/announcementDelivery";
+import { startDiscoveryIndexer } from "./util/handlers/Discovery";
+import { startScamListRefresh } from "./util/utility/scamGuard";
+import { GifProviderManager } from "@spacebar/integrations/gifs";
+
+export type SpacebarServerOptions = ServerOptions;
+
+declare global {
+    // eslint-disable-next-line @typescript-eslint/no-namespace
+    namespace Express {
+        interface Request {
+            server: SpacebarServer;
+        }
+    }
+}
+
+export class SpacebarServer extends Server {
+    declare public options: SpacebarServerOptions;
+
+    constructor(opts?: Partial<SpacebarServerOptions>) {
+        super(opts);
+    }
+
+    async mount() {
+        this.app.set("json replacer", JSONReplacer);
+        this.app.disable("x-powered-by");
+
+        useClientAddress(this.app, () => Config.get().security);
+
+        this.app.use(CORS);
+        this.app.use(BodyParser({ inflate: true, limit: "15mb" }));
+        this.app.use(Authentication);
+
+        const app = this.app;
+        const api = Router({ mergeParams: true });
+
+        await initRateLimits(api);
+        initTopLevelRateLimits(this.app);
+        await initTranslation(api);
+        api.use(SnowflakeGuard);
+        api.use(adminIpHash);
+
+        this.routes = [
+            ...(await registerRoutes(this, path.join(__dirname, "routes", "/"), api)),
+            ...(await registerRoutes(this, path.join(__dirname, "routes_toplevel", "/"))),
+        ].filter((r) => !!r);
+
+        // 404 is not an error in express, so this should not be an error middleware
+        // this is a fine place to put the 404 handler because its after we register the routes
+        // and since its not an error middleware, our error handler below still works.
+        // Emma [it/its] @ Rory& - the _ is required now, as pillarjs throw an error if you don't pass a param name now
+        api.use("*_", (req: Request, res: Response) => {
+            res.status(404).json({
+                message: "Endpoint not found",
+                code: 404,
+                request: `${req.method} ${req.url}`,
+            });
+        });
+
+        //app.use("/__development", )
+        //app.use("/__internals", )
+
+        app.use("/api/v6", api);
+        app.use("/api/v7", api);
+        app.use("/api/v8", api);
+        app.use("/api/v9", api);
+        app.use("/api/v10", api); // https://discord.com/developers/docs/change-log#api-v10
+        app.use("/api", api); // allow unversioned requests
+
+        app.use("/imageproxy/:hash/:size/:url", ImageProxy);
+        app.get("/external/:hash/{*path}", ExternalProxy);
+        app.get("/klipy/{*path}", KlipyProxy);
+        app.get("/tenor/{*path}", TenorProxy);
+
+        this.app.use(ErrorHandler);
+    }
+
+    async start() {
+        await Monitoring.init();
+        Monitoring.attach(this.app);
+        await initDatabase();
+        await Config.init();
+        await initEvent();
+        onEmitEvent((payload) => (payload.event === "MESSAGE_CREATE" && payload.channel_id ? dispatchMessagePush(payload.data) : undefined));
+        await Email.init();
+        await ConnectionConfig.init();
+        await initInstance();
+        await initEmbeddedActivities();
+        await JwtKeypairManager.init();
+        WebAuthn.init();
+        // await BcryptWorkerPool.Init(8); // TODO: make configurable
+        await GifProviderManager.init();
+        ScheduledEvents.startSweeper();
+        void ensureStandardStickerPacks().catch((error) => console.warn("[Stickers] Could not import the standard sticker packs:", error));
+
+        const logRequests = process.env["LOG_REQUESTS"] != undefined;
+        if (logRequests && !this.options.app) {
+            this.app.use(
+                morgan("combined", {
+                    skip: (req, res) => {
+                        let skip = !(process.env["LOG_REQUESTS"]?.includes(res.statusCode.toString()) ?? false);
+                        if (process.env["LOG_REQUESTS"]?.charAt(0) == "-") skip = !skip;
+                        return skip;
+                    },
+                }),
+            );
+        }
+
+        await this.mount();
+        await recoverPendingPolls();
+
+        await ConnectionLoader.loadConnections();
+
+        const outbound = outboundProxyStatus();
+        if (outbound.problem) console.warn(red(`[Network] Warning: ${outbound.problem}. See docs/self-hosting/external-services.md#hiding-the-servers-address`));
+        if (logRequests) console.log(red(`Warning: Request logging is enabled! This will spam your console!\nTo disable this, unset the 'LOG_REQUESTS' environment variable!`));
+
+        await super.start();
+        startThreadArchiver();
+        startScheduledMessageSender();
+        startMessagePurger();
+        startAttachmentFileSweeper();
+        startImageFileSweeper();
+        startCloudUploadSweeper();
+        startAnnouncementDeliveryWorker();
+        startDiscoveryIndexer();
+        startScamListRefresh();
+        GuildInsights.startRollups();
+        await SystemdLifecycle.setStatus(`Listening on ${this.options.host}:${this.options.port}...`);
+        await ProcessLifecycle.Ready();
+    }
+}

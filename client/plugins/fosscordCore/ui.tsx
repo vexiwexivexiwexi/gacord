@@ -1,0 +1,66 @@
+import type { ReactNode } from "react";
+import { Button as NativeButton } from "@components/Button";
+import { Heading } from "@components/Heading";
+import { Paragraph } from "@components/Paragraph";
+import { Text } from "@components/Text";
+import { TextInput } from "@webpack/common";
+
+export function SettingsSection({ title, description, className, children }: { title: string; description?: string; className?: string; children: ReactNode }) {
+    return (
+        <section className={className} aria-label={title}>
+            <div className="fosscord-ui-section-heading">
+                <Heading tag="h3">{title}</Heading>
+                {description && (
+                    <Text variant="text-sm/normal" color="text-muted">
+                        {description}
+                    </Text>
+                )}
+            </div>
+            {children}
+        </section>
+    );
+}
+
+export function Field({
+    id,
+    label,
+    value,
+    onChange,
+    placeholder,
+    type = "text",
+    className,
+}: {
+    id: string;
+    label: string;
+    value: string;
+    onChange: (value: string) => void;
+    placeholder?: string;
+    type?: "text" | "search";
+    className?: string;
+}) {
+    return (
+        <div className={className}>
+            <label htmlFor={id}>
+                <Text variant="text-sm/medium">{label}</Text>
+            </label>
+            <TextInput id={id} type={type} value={value} onChange={onChange} placeholder={placeholder} />
+        </div>
+    );
+}
+
+export function Button({ variant = "primary", disabled, onClick, children }: { variant?: "primary" | "secondary"; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+    return (
+        <NativeButton type="button" variant={variant === "secondary" ? "secondary" : "primary"} size="small" disabled={disabled} onClick={onClick}>
+            {children}
+        </NativeButton>
+    );
+}
+
+export function PaymentNotice({ recipient }: { recipient: string }) {
+    const name = String((window as { GLOBAL_ENV?: { INSTANCE_NAME?: string } }).GLOBAL_ENV?.INSTANCE_NAME || "This instance");
+    return (
+        <Paragraph style={{ marginBottom: 16, color: "var(--text-muted, #949ba4)" }}>
+            {name} isn't affiliated with Discord. This payment goes to {recipient}, not to Discord.
+        </Paragraph>
+    );
+}
